@@ -1,10 +1,16 @@
 name: Insider buying data
 
-# Runs every Monday and whenever started by hand (Actions tab > Insider buying data > Run workflow).
+# Runs every Monday, whenever started by hand (Actions tab > Insider buying data > Run workflow),
+# and whenever the pipeline code or this file changes on main (so a fix reruns by itself).
 on:
   schedule:
     - cron: "17 11 * * 1"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - form4_pipeline.py
+      - .github/workflows/insider-data.yml
 
 permissions:
   contents: write
@@ -14,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Build insider data from SEC filings
@@ -30,6 +36,6 @@ jobs:
           date -u +"%Y-%m-%d %H:%M UTC" > data/last_run.txt
           git config user.name "insider-data-bot"
           git config user.email "insider-data-bot@users.noreply.github.com"
-          git add data/insider_purchases.csv data/insider_clusters.csv data/insider_large_buys.csv data/last_run.txt
+          git add data/insider_purchases.csv.gz data/insider_clusters.csv data/insider_large_buys.csv data/last_run.txt
           git diff --cached --quiet || git commit -m "Update insider buying data"
           git push

@@ -1,5 +1,7 @@
 """Offline test: builds a fake SEC quarterly zip and checks the filters and the cluster logic."""
 import csv
+import gzip
+import hashlib
 import io
 import os
 import subprocess
@@ -65,8 +67,14 @@ def make_zip(path):
 
 
 def read(path):
-    with open(path) as handle:
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt", newline="") as handle:
         return list(csv.DictReader(handle))
+
+
+def digest(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
 
 
 def test_pipeline():
@@ -74,9 +82,14 @@ def test_pipeline():
         zpath = os.path.join(tmp, "2024q1_form345.zip")
         make_zip(zpath)
         out = os.path.join(tmp, "out")
-        subprocess.run([sys.executable, "-I", os.path.join(ROOT, "form4_pipeline.py"),
-                        "--local-zip", zpath, "--out-dir", out], check=True)
-        purchases = read(os.path.join(out, "insider_purchases.csv"))
+        run = [sys.executable, "-I", os.path.join(ROOT, "form4_pipeline.py"), "--local-zip", zpath]
+        subprocess.run(run + ["--out-dir", out], check=True)
+        subprocess.run(run + ["--out-dir", out + "2"], check=True)
+        for name in ("insider_purchases.csv.gz", "insider_clusters.csv", "insider_large_buys.csv"):
+            # same data -> byte-identical files, so a rerun with no new SEC data commits nothing
+            assert digest(os.path.join(out, name)) == digest(os.path.join(out + "2", name)), name
+        assert not os.path.exists(os.path.join(out, "insider_purchases.csv"))
+        purchases = read(os.path.join(out, "insider_purchases.csv.gz"))
         clusters = read(os.path.join(out, "insider_clusters.csv"))
         large = read(os.path.join(out, "insider_large_buys.csv"))
 

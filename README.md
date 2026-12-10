@@ -4,26 +4,24 @@ Builds a dated record of every open-market insider purchase since 2006 from the 
 data, and a daily "cluster" signal (2+ different insiders buying the same stock within 30 days).
 Runs free on GitHub; QuantConnect reads the result straight from GitHub.
 
-## One-time setup (about 15 minutes)
+## Status
 
-1. On GitHub, create a new **public** repository named `insider-data`. Public is fine: this is
-   public SEC data and the repo holds no passwords or strategy code.
-2. Upload everything in this folder, keeping the folders: `form4_pipeline.py`, `README.md`,
-   `tests/test_pipeline.py`, `.github/workflows/insider-data.yml`.
-3. In the repo: Settings > Secrets and variables > Actions > New repository secret.
-   Name: `SEC_USER_AGENT`. Value: your name and email, for example `Reid Smith reid@example.com`.
-   The SEC requires automated downloads to say who is asking.
-4. Actions tab > "Insider buying data" > Run workflow. The first run downloads about 80
-   quarterly files and may take 10 to 30 minutes.
-5. When it finishes, the files appear in the repo's `data` folder. Open `data/insider_large_buys.csv`,
-   click Raw, and send Claude that link.
+Set up Dec 9, 2026: secret `SEC_USER_AGENT` saved, Claude maintains the code. The workflow runs
+every Monday, when started by hand (Actions tab > Insider buying data > Run workflow), and by
+itself whenever `form4_pipeline.py` or the workflow file changes. Each run also writes
+`data/last_run.txt`, which keeps GitHub from switching the schedule off (it does that to public
+repositories after 60 days without activity).
 
-After that it refreshes itself every Monday. Each run also writes `data/last_run.txt`, which keeps
-GitHub from switching the schedule off (it does that to public repositories after 60 days without activity).
+First run (Dec 9, 2026): all 81 quarters from 2006Q1 to 2026Q1 read correctly (1,187,379
+purchases, 136,310 cluster rows, 64,486 large single-insider buys), but GitHub refused the save
+because the plain purchases file was 133 MB (limit 100 MB), and 2026Q2 and 2026Q3 were not found
+because the SEC had moved them to a new folder. Fixed: the purchases file is now gzip-compressed,
+both SEC folders are tried, and a missing older quarter stops the run instead of leaving a hole.
 
 ## What the files contain
 
-`data/insider_purchases.csv`: one row per purchase.
+`data/insider_purchases.csv.gz`: one row per purchase, gzip-compressed (open it with any
+unzip tool; the plain file is over GitHub's 100 MB limit).
 `available_date` is the SEC filing date plus one day: the first day a backtest may act on it.
 
 `data/insider_clusters.csv`: one row per stock per day when 2+ different insiders have bought
@@ -39,5 +37,7 @@ filing is public, while large single-insider buys kept more of their edge. The b
   Fine for backtests. Live trading uses a daily feed added with the runner, cross-checked
   against QuantConnect's free Quiver insider dataset.
 - Form 4 amendments (4/A) and pre-planned 10b5-1 purchases are left out on purpose.
-- Tested offline on a sample; the first real run on GitHub is the live check. If the SEC has
-  changed the file layout, the run stops and names the missing table or column.
+- If the SEC changes the file layout, the run stops and names the missing table or column.
+  If an older quarter cannot be found, the run stops and saves nothing.
+- The large-buy file counts every reporting owner, including 10% owners such as funds. The
+  Insiders backtest decides which relationships to use.
