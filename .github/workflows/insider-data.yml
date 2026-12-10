@@ -1,0 +1,35 @@
+name: Insider buying data
+
+# Runs every Monday and whenever started by hand (Actions tab > Insider buying data > Run workflow).
+on:
+  schedule:
+    - cron: "17 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build insider data from SEC filings
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python form4_pipeline.py --start 2006Q1
+      - name: Save the updated files
+        run: |
+          # A dated note on every run keeps the repository active: GitHub switches off scheduled
+          # runs in public repositories after 60 days with no activity, and the SEC data itself
+          # only changes about once a quarter.
+          date -u +"%Y-%m-%d %H:%M UTC" > data/last_run.txt
+          git config user.name "insider-data-bot"
+          git config user.email "insider-data-bot@users.noreply.github.com"
+          git add data/insider_purchases.csv data/insider_clusters.csv data/insider_large_buys.csv data/last_run.txt
+          git diff --cached --quiet || git commit -m "Update insider buying data"
+          git push
