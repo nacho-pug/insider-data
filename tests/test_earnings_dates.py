@@ -14,13 +14,15 @@ def test_earnings_dates():
     main = {"cik": "320193", "filings": {"recent": {
         "form": ["8-K", "10-Q", "8-K", "8-K", "8-K", "8-K"],
         "items": ["2.02,9.01", "", "5.02", "2.02", "2.02", "2.02,7.01"],
-        "acceptanceDateTime": ["2024-05-02T16:30:12.000Z", "2024-05-03T06:00:00.000Z",
-                               "2024-06-01T12:00:00.000Z", "2024-08-01T16:31:02.000Z",
-                               "2024-08-01T17:05:00.000Z", "2024-09-10T07:15:00.000Z"],
+        # UTC, as in the SEC file: 20:30 UTC in May = 16:30 Eastern (daylight time)
+        "acceptanceDateTime": ["2024-05-02T20:30:12.000Z", "2024-05-03T10:00:00.000Z",
+                               "2024-06-01T16:00:00.000Z", "2024-08-01T20:31:02.000Z",
+                               "2024-08-01T21:05:00.000Z", "2024-09-10T11:15:00.000Z"],
         "filingDate": ["2024-05-02", "2024-05-03", "2024-06-01", "2024-08-01", "2024-08-01", "2024-09-10"],
     }}}
     older = {"form": ["8-K", "8-K"], "items": ["2.02", "2.02"],
-             "acceptanceDateTime": ["2005-02-01T08:00:00.000Z", "2024-02-01T16:05:00.000Z"],
+             # 2024-02-02 01:10 UTC is 2024-02-01 20:10 Eastern (standard time): same evening
+             "acceptanceDateTime": ["2005-02-01T13:00:00.000Z", "2024-02-02T01:10:00.000Z"],
              "filingDate": ["2005-02-01", "2024-02-01"]}
     with tempfile.TemporaryDirectory() as tmp:
         zpath = os.path.join(tmp, "submissions.zip")

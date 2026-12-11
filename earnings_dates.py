@@ -13,7 +13,7 @@ time the SEC accepted it. This script:
        cik          the SEC company number (no leading zeros); QuantConnect has it for every
                     stock, so ticker changes do not matter
        date         the day the SEC accepted the filing (Eastern time)
-       time         the acceptance time, HH:MM Eastern
+       time         the acceptance time, HH:MM Eastern (the SEC's file gives UTC; converted)
        timing       before_open (before 9:30), during (9:30 to 15:59) or after_close (16:00 on)
        regular      1 if the company's previous earnings filing was 60 to 120 days earlier
                     (a normal quarterly cadence, so the date was most likely announced ahead);
@@ -42,7 +42,10 @@ import tempfile
 import time
 import urllib.request
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
+
+EASTERN = ZoneInfo("America/New_York")
 
 BULK_URL = "https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip"
 FIRST_YEAR = 2006
@@ -77,10 +80,13 @@ def releases_from_block(block: dict) -> list[tuple[str, str]]:
         if form != "8-K" or i >= len(items) or "2.02" not in (items[i] or ""):
             continue
         stamp = accepted[i] if i < len(accepted) else ""
-        # The SEC writes acceptance times in Eastern time even though the text ends in "Z".
-        m = re.match(r"(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})", stamp or "")
+        # Acceptance times are UTC (checked Dec 10, 2026: releases cluster at 20:00-21:00 and
+        # 11:00-13:00 UTC, which is 4-5pm and 7-8am Eastern). Converted to Eastern, which also
+        # moves an evening filing (after 8pm Eastern = after midnight UTC) back to its own day.
+        m = re.match(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})", stamp or "")
         if m:
-            day, hhmm = m.group(1), f"{m.group(2)}:{m.group(3)}"
+            local = datetime.fromisoformat(m.group(1)).replace(tzinfo=timezone.utc).astimezone(EASTERN)
+            day, hhmm = local.date().isoformat(), local.strftime("%H:%M")
         elif i < len(filed) and filed[i]:
             day, hhmm = filed[i], ""
         else:
