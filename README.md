@@ -41,3 +41,12 @@ filing is public, while large single-insider buys kept more of their edge. The b
   If an older quarter cannot be found, the run stops and saves nothing.
 - The large-buy file counts every reporting owner, including 10% owners such as funds. The
   Insiders backtest decides which relationships to use.
+
+## Earnings dates (added Dec 10, 2026)
+
+`data/earnings_dates.csv`: one row per earnings release since 2006, built from SEC 8-K filings
+with Item 2.02 by `earnings_dates.py` (workflow "Earnings dates", every Tuesday). Columns: cik,
+date, time (Eastern), timing (before_open, during, after_close), regular (1 when the previous
+release was 60 to 120 days earlier, so the date was most likely announced ahead). QuantConnect's
+own earnings calendar is a paid add-on; this one is free. See the top of `earnings_dates.py`
+for its limits.

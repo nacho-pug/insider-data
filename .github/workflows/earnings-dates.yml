@@ -1,0 +1,40 @@
+name: Earnings dates
+
+# Builds data/earnings_dates.csv from SEC 8-K Item 2.02 filings (see earnings_dates.py).
+# Runs every Tuesday, whenever started by hand (Actions tab > Earnings dates > Run workflow),
+# and whenever earnings_dates.py or this file changes on main.
+on:
+  schedule:
+    - cron: "41 10 * * 2"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - earnings_dates.py
+      - .github/workflows/earnings-dates.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build earnings dates from SEC filings
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python earnings_dates.py
+      - name: Save the updated file
+        run: |
+          date -u +"%Y-%m-%d %H:%M UTC" > data/earnings_last_run.txt
+          git config user.name "insider-data-bot"
+          git config user.email "insider-data-bot@users.noreply.github.com"
+          git add data/earnings_dates.csv data/earnings_last_run.txt
+          git diff --cached --quiet || git commit -m "Update earnings dates"
+          git pull --rebase origin main
+          git push
